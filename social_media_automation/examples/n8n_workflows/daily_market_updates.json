@@ -1,0 +1,127 @@
+{
+  "name": "Daily Stock Market Updates",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * 1-5"
+            }
+          ]
+        }
+      },
+      "name": "Schedule - Weekdays 9 AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://api.example.com/stock-data",
+        "options": {}
+      },
+      "name": "Fetch Stock Data",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "const stockData = items[0].json;\n\nconst postText = `📊 Market Update - ${new Date().toLocaleDateString()}\n\n` +\n  `S&P 500: ${stockData.sp500} (${stockData.sp500Change > 0 ? '+' : ''}${stockData.sp500Change}%)\n` +\n  `NASDAQ: ${stockData.nasdaq} (${stockData.nasdaqChange > 0 ? '+' : ''}${stockData.nasdaqChange}%)\n` +\n  `DOW: ${stockData.dow} (${stockData.dowChange > 0 ? '+' : ''}${stockData.dowChange}%)\n\n` +\n  `#StockMarket #MarketUpdate #Investing`;\n\nreturn [{\n  json: {\n    text: postText,\n    platform: 'linkedin',\n    account_id: 'market_updates'\n  }\n}];"
+      },
+      "name": "Format Post Content",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "url": "http://social-media-automation:8000/api/v1/post/multi",
+        "method": "POST",
+        "bodyParametersJson": "={\n  \"platforms\": [\"linkedin\", \"twitter\", \"facebook\"],\n  \"text\": \"{{$json['text']}}\",\n  \"account_id\": \"market_updates\",\n  \"optimize_per_platform\": true,\n  \"callback_url\": \"http://n8n:5678/webhook/social-media-callback\"\n}",
+        "options": {}
+      },
+      "name": "Post to Social Media",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [850, 300]
+    },
+    {
+      "parameters": {
+        "path": "social-media-callback",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "name": "Webhook Callback",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [850, 500],
+      "webhookId": "social-media-callback"
+    },
+    {
+      "parameters": {
+        "functionCode": "const result = items[0].json;\n\nif (result.success) {\n  console.log(`Post successful on ${result.platform}: ${result.post_url}`);\n} else {\n  console.error(`Post failed on ${result.platform}: ${result.error}`);\n}\n\nreturn items;"
+      },
+      "name": "Log Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [1050, 500]
+    }
+  ],
+  "connections": {
+    "Schedule - Weekdays 9 AM": {
+      "main": [
+        [
+          {
+            "node": "Fetch Stock Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Stock Data": {
+      "main": [
+        [
+          {
+            "node": "Format Post Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Post Content": {
+      "main": [
+        [
+          {
+            "node": "Post to Social Media",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Callback": {
+      "main": [
+        [
+          {
+            "node": "Log Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "updatedAt": "2025-01-01T00:00:00.000Z",
+  "versionId": "1"
+}

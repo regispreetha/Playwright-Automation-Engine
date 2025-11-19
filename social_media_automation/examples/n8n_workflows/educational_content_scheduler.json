@@ -1,0 +1,151 @@
+{
+  "name": "Educational Content Scheduler",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 10,14,18 * * *"
+            }
+          ]
+        }
+      },
+      "name": "Schedule - 3x Daily",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "// SAT Prep Tips Database\nconst tips = [\n  {\n    title: \"SAT Math Strategy\",\n    content: \"Always plug in the answer choices for algebra problems. Start with C (middle value) as it's often the answer!\",\n    hashtags: [\"SAT\", \"SATPrep\", \"MathTips\", \"TestPrep\", \"CollegePrep\"]\n  },\n  {\n    title: \"Reading Comprehension Hack\",\n    content: \"Read the questions BEFORE reading the passage. This helps you focus on what's important and saves time.\",\n    hashtags: [\"SAT\", \"ReadingTips\", \"SATReading\", \"StudyTips\"]\n  },\n  {\n    title: \"Essay Writing Tip\",\n    content: \"Use the PEEL structure: Point, Evidence, Explanation, Link. This ensures your arguments are clear and well-supported.\",\n    hashtags: [\"SATEssay\", \"WritingTips\", \"CollegeEssay\", \"SAT\"]\n  }\n];\n\n// Select random tip\nconst randomTip = tips[Math.floor(Math.random() * tips.length)];\n\nconst postText = `💡 ${randomTip.title}\\n\\n${randomTip.content}\\n\\n` +\n  randomTip.hashtags.map(tag => `#${tag}`).join(' ');\n\nreturn [{\n  json: {\n    text: postText,\n    tip: randomTip\n  }\n}];"
+      },
+      "name": "Select Random Tip",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "url": "http://social-media-automation:8000/api/v1/content/optimize",
+        "method": "POST",
+        "bodyParametersJson": "={\n  \"platform\": \"instagram\",\n  \"text\": \"{{$json['text']}}\",\n  \"optimize_hashtags\": true,\n  \"optimize_text\": true,\n  \"generate_suggestions\": true\n}",
+        "options": {}
+      },
+      "name": "Optimize Content",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "url": "http://social-media-automation:8000/api/v1/post/single",
+        "method": "POST",
+        "bodyParametersJson": "={\n  \"platform\": \"instagram\",\n  \"text\": \"{{$json['optimized']['text']}}\",\n  \"post_type\": \"feed\",\n  \"account_id\": \"sat_prep\",\n  \"callback_url\": \"http://n8n:5678/webhook/edu-content-callback\"\n}",
+        "options": {}
+      },
+      "name": "Post to Instagram",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [850, 200]
+    },
+    {
+      "parameters": {
+        "url": "http://social-media-automation:8000/api/v1/post/single",
+        "method": "POST",
+        "bodyParametersJson": "={\n  \"platform\": \"linkedin\",\n  \"text\": \"{{$json['optimized']['text']}}\",\n  \"post_type\": \"feed\",\n  \"account_id\": \"sat_prep\",\n  \"callback_url\": \"http://n8n:5678/webhook/edu-content-callback\"\n}",
+        "options": {}
+      },
+      "name": "Post to LinkedIn",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [850, 400]
+    },
+    {
+      "parameters": {
+        "path": "edu-content-callback",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "name": "Callback Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [1050, 300],
+      "webhookId": "edu-content-callback"
+    },
+    {
+      "parameters": {
+        "functionCode": "// Track success/failure\nconst results = items.map(item => item.json);\n\nconst successful = results.filter(r => r.success).length;\nconst failed = results.filter(r => !r.success).length;\n\nconsole.log(`Posts: ${successful} successful, ${failed} failed`);\n\nreturn items;"
+      },
+      "name": "Track Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [1250, 300]
+    }
+  ],
+  "connections": {
+    "Schedule - 3x Daily": {
+      "main": [
+        [
+          {
+            "node": "Select Random Tip",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select Random Tip": {
+      "main": [
+        [
+          {
+            "node": "Optimize Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Optimize Content": {
+      "main": [
+        [
+          {
+            "node": "Post to Instagram",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Post to LinkedIn",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Callback Webhook": {
+      "main": [
+        [
+          {
+            "node": "Track Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "name": "Education",
+      "id": "1"
+    }
+  ],
+  "triggerCount": 0,
+  "updatedAt": "2025-01-01T00:00:00.000Z",
+  "versionId": "1"
+}
